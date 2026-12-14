@@ -195,6 +195,13 @@ if(NINTENDO_SWITCH)
 		SA_NOCLDWAIT=0
 		IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS)
 
+elseif(LIBRETRO AND EMSCRIPTEN)
+	# WebAssembly: a static core that the frontend links (dreamcast-emulation/vm/build-flycast-wasm.sh).
+	# GLES3 maps to WebGL2. No OIT (needs GL 4.3), no dynarec (wasm32 is not a rec architecture).
+	add_library(${PROJECT_NAME} STATIC core/emulator.cpp)
+	set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "flycast_libretro_emscripten")
+	set(CMAKE_STATIC_LIBRARY_PREFIX "")
+	target_compile_definitions(${PROJECT_NAME} PRIVATE LIBRETRO GLES GLES3 HAVE_OPENGLES HAVE_OPENGLES3 ASIO_DISABLE_THREADS)
 elseif(LIBRETRO)
 	add_library(${PROJECT_NAME} SHARED core/emulator.cpp)
 	if(APPLE)

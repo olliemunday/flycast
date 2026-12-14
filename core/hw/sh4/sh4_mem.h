@@ -41,6 +41,65 @@ extern WriteMem16Func WriteMem16;
 extern WriteMem32Func WriteMem32;
 extern WriteMem64Func WriteMem64;
 
+#if defined(__EMSCRIPTEN__) && !defined(STRICT_MODE)
+// wasm interpreter: the same lookup as addrspace::readt/writet, inlined into the opcode handlers instead of an
+// indirect call through ReadMem32 etc. (no fastmem on wasm). Only without the MMU; handlers keep their path.
+#define SH4_INLINE_MEM 1
+extern bool mmuOn;	// hw/sh4/modules/mmu.h (not included here: its includes clash with the interpreter's)
+namespace addrspace { extern void* memInfo_ptr[0x100]; }
+// Set by every write and every non-memory (handler) read; the interpreter's idle-loop check (sh4_interpreter.cpp).
+extern bool sh4IdleDirty;
+template<typename T, typename F>
+static inline T sh4InlineRead(u32 addr, F slow)
+{
+	if (!mmuOn)
+	{
+		const uintptr_t iirf = (uintptr_t)addrspace::memInfo_ptr[addr >> 24];
+		u8 *ptr = (u8 *)(iirf & ~(uintptr_t)0x1F);
+		if (likely(ptr != nullptr))
+		{
+			addr <<= (iirf & 0x1F);
+			addr >>= (iirf & 0x1F);
+			T v;
+			memcpy(&v, ptr + addr, sizeof(T));
+			return v;
+		}
+	}
+	sh4IdleDirty = true;
+	return slow(addr);
+}
+template<typename T, typename F>
+static inline void sh4InlineWrite(u32 addr, T data, F slow)
+{
+	sh4IdleDirty = true;
+	if (!mmuOn)
+	{
+		const uintptr_t iirf = (uintptr_t)addrspace::memInfo_ptr[addr >> 24];
+		u8 *ptr = (u8 *)(iirf & ~(uintptr_t)0x1F);
+		if (likely(ptr != nullptr))
+		{
+			addr <<= (iirf & 0x1F);
+			addr >>= (iirf & 0x1F);
+			memcpy(ptr + addr, &data, sizeof(T));
+			return;
+		}
+	}
+	slow(addr, data);
+}
+// For the interpreter's sources only (they define SH4_USE_INLINE_MEM before including this header).
+#ifdef SH4_USE_INLINE_MEM
+#define ReadMem8(a) sh4InlineRead<u8>(a, ReadMem8)
+#define ReadMem16(a) sh4InlineRead<u16>(a, ReadMem16)
+#define IReadMem16(a) sh4InlineRead<u16>(a, IReadMem16)
+#define ReadMem32(a) sh4InlineRead<u32>(a, ReadMem32)
+#define ReadMem64(a) sh4InlineRead<u64>(a, ReadMem64)
+#define WriteMem8(a, d) sh4InlineWrite<u8>(a, d, WriteMem8)
+#define WriteMem16(a, d) sh4InlineWrite<u16>(a, d, WriteMem16)
+#define WriteMem32(a, d) sh4InlineWrite<u32>(a, d, WriteMem32)
+#define WriteMem64(a, d) sh4InlineWrite<u64>(a, d, WriteMem64)
+#endif
+#endif
+
 #define ReadMem8_nommu addrspace::read8
 #define ReadMem16_nommu addrspace::read16
 #define ReadMem32_nommu addrspace::read32

@@ -2,6 +2,7 @@
 	All non fpu opcodes
 */
 #include "types.h"
+#define SH4_USE_INLINE_MEM	// wasm: inline memory fast path (sh4_mem.h)
 
 #include "hw/sh4/sh4_mem.h"
 #include "hw/sh4/sh4_mmr.h"
@@ -1150,6 +1151,9 @@ sh4op(i0000_nnnn_1000_0011)
 
 	if ((Dest >> 26) == 0x38) // Store Queue
 	{
+#ifdef SH4_INLINE_MEM
+		sh4IdleDirty = true;
+#endif
 		ctx->doSqWrite(Dest, ctx);
 	}
 	else

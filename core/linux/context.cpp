@@ -130,6 +130,9 @@ static void context_segfault(host_context_t* hostctx, void* segfault_ctx)
     #else
         #error "Unsupported OS"
 	#endif
+#elif HOST_CPU == CPU_WASM
+	// No signals or fault handling on WebAssembly
+	(void)hostctx; (void)segfault_ctx;
 #else
 	#error Unsupported HOST_CPU
 #endif

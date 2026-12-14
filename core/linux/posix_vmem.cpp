@@ -163,6 +163,10 @@ static size_t reserved_size;
 // memory using a fallback (that is, regular mallocs and falling back to slow memory JIT).
 bool init(void **vmem_base_addr, void **sh4rcb_addr, size_t ramSize)
 {
+#ifdef __EMSCRIPTEN__
+	// No shared memory files, no MAP_FIXED, no page protection: use the plain allocations (addrspace.cpp)
+	return false;
+#endif
 	// Firt let's try to allocate the shm-backed memory
 	vmem_fd = allocate_shared_filemem(ramSize);
 	if (vmem_fd < 0)

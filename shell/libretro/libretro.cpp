@@ -2390,6 +2390,17 @@ bool retro_load_game(const struct retro_game_info *game)
 #endif
 	}
 
+#ifdef __EMSCRIPTEN__
+	// No WebGL (the Node.js build): emulate without drawing. DirectX9 isn't compiled in, so
+	// rend_create_renderer() makes the null renderer (Renderer_if.cpp) and GL is never touched.
+	const bool noRenderer = !foundRenderApi;
+	if (noRenderer)
+	{
+		WARN_LOG(RENDERER, "No hardware render context: running without a renderer");
+		config::RendererType = RenderType::DirectX9;
+		foundRenderApi = true;
+	}
+#endif
 	if (!foundRenderApi)
 		return false;
 
@@ -2418,6 +2429,10 @@ bool retro_load_game(const struct retro_game_info *game)
 	config::ScreenStretching = 100;
 	if (!loadGame())
 		return false;
+#ifdef __EMSCRIPTEN__
+	if (noRenderer)
+		rend_init_renderer();
+#endif
 
 	rotate_game = config::Rotate90;
 	if (rotate_game)

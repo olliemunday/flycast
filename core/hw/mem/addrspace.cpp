@@ -28,7 +28,11 @@ static ReadMem32FP*  RF32[HANDLER_COUNT];
 static WriteMem32FP* WF32[HANDLER_COUNT];
 
 //upper 8b of the address
+#ifdef __EMSCRIPTEN__
+void* memInfo_ptr[0x100];	// also read by the wasm interpreter's inline fast path (sh4_mem.h)
+#else
 static void* memInfo_ptr[0x100];
+#endif
 
 #define MAP_RAM_START_OFFSET  0
 #define MAP_VRAM_START_OFFSET (MAP_RAM_START_OFFSET+RAM_SIZE)

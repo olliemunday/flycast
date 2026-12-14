@@ -17,6 +17,7 @@
 #define CPU_ARM      0x20000002
 #define CPU_ARM64    0x20000003
 #define CPU_X64      0x20000004
+#define CPU_WASM     0x20000005
 
 //FEAT_SHREC, FEAT_AREC, FEAT_DSPREC
 #define DYNAREC_NONE	0x40000001
@@ -32,6 +33,10 @@
 	#define HOST_CPU CPU_ARM
 #elif defined(__aarch64__) || defined(_M_ARM64)
 	#define HOST_CPU CPU_ARM64
+#elif defined(__wasm__)
+	// WebAssembly (Emscripten): interpreters only
+	#define HOST_CPU CPU_WASM
+	#define TARGET_NO_REC
 #else
 	#error Unsupported architecture
 #endif

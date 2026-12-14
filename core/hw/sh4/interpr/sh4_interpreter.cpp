@@ -3,6 +3,7 @@
 */
 
 #include "types.h"
+#define SH4_USE_INLINE_MEM	// wasm: inline memory fast path (sh4_mem.h)
 
 #include "../sh4_interpreter.h"
 #include "../sh4_opcode_list.h"
@@ -38,6 +39,41 @@ u16 Sh4Interpreter::ReadNexOp()
 	return IReadMem16(addr);
 }
 
+#ifdef SH4_INLINE_MEM
+/*
+ * Idle loops (wasm only, where there is no dynarec). Interrupts, the scheduler, DMA, the ARM7 and rendering all run
+ * between timeslices (UpdateSystem_INTC), so inside a timeslice only the SH4 changes anything. If a taken backward
+ * branch reaches the same address with exactly the same registers as at its previous visit, and in between the SH4
+ * wrote nothing and read only plain memory (no hardware registers), then every further iteration in this
+ * timeslice would be the same: the loop is waiting for something that can only happen after the timeslice. The
+ * rest of the timeslice is then skipped (its cycles still elapse, so the game's timing is unchanged).
+ */
+bool sh4IdleDirty;
+static u32 idleHead = ~0u;
+static u8 idleRegs[offsetof(Sh4Context, CpuRunning)];
+
+static inline bool isBranchOp(u32 op)
+{
+	return (op & 0xf900) == 0x8900	// bt, bf, bt/s, bf/s
+		|| (op & 0xf000) == 0xa000;	// bra
+}
+
+static void checkIdleLoop(Sh4Context *ctx)
+{
+	if (ctx->pc == idleHead && !sh4IdleDirty && memcmp(idleRegs, ctx, sizeof(idleRegs)) == 0)
+	{
+		if (ctx->cycle_counter > 0)
+			ctx->cycle_counter = 0;
+	}
+	else
+	{
+		idleHead = ctx->pc;
+		memcpy(idleRegs, ctx, sizeof(idleRegs));
+	}
+	sh4IdleDirty = false;
+}
+#endif
+
 void Sh4Interpreter::Run()
 {
 	Instance = this;
@@ -49,9 +85,16 @@ void Sh4Interpreter::Run()
 			try {
 				do
 				{
+#ifdef SH4_INLINE_MEM
+					const u32 opPc = ctx->pc;
+#endif
 					u32 op = ReadNexOp();
 
 					ExecuteOpcode(op);
+#ifdef SH4_INLINE_MEM
+					if (isBranchOp(op) && ctx->pc <= opPc)
+						checkIdleLoop(ctx);
+#endif
 				} while (ctx->cycle_counter > 0);
 				ctx->cycle_counter += SH4_TIMESLICE;
 				UpdateSystem_INTC();

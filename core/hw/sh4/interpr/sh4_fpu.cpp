@@ -1,4 +1,5 @@
 #include "types.h"
+#define SH4_USE_INLINE_MEM	// wasm: inline memory fast path (sh4_mem.h)
 #include <cmath>
 
 #include "sh4_opcodes.h"

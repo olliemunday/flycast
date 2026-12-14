@@ -34,6 +34,8 @@ detect_architecture("__x86_64__" x86_64)
 detect_architecture("__amd64" x86_64)
 detect_architecture("_M_X64" x86_64)
 
+detect_architecture("__wasm32__" wasm32)
+
 detect_architecture("__i386" x86)
 detect_architecture("__i386__" x86)
 detect_architecture("_M_IX86" x86)

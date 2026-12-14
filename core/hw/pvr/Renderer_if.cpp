@@ -421,6 +421,14 @@ static void rend_create_renderer()
 #ifdef NO_REND
 	renderer	 = rend_norend();
 #else
+#ifdef __EMSCRIPTEN__
+	// Only GLES (WebGL2) is built; any other type means there is no GL context (see libretro.cpp)
+	if (!isOpenGL(config::RendererType))
+	{
+		renderer = rend_norend();
+		return;
+	}
+#endif
 	switch (config::RendererType)
 	{
 	default:

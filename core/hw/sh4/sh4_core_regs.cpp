@@ -120,6 +120,9 @@ static void setHostRoundingMode(u32 roundingMode, u32 denorm2zero)
                 : "r"(off_mask), "r"(on_mask)
 				: "x10"
             );
+    #elif HOST_CPU == CPU_WASM
+		// WebAssembly has no FP control register: always round to nearest, denormals kept
+		(void)roundingMode; (void)denorm2zero;
     #else
 	#error "SetFloatStatusReg: Unsupported platform"
     #endif
